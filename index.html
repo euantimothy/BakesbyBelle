@@ -74,11 +74,12 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--pink-d)}
 <section id="admin" class="hide">
 <div class="panel" id="login"><h2 style="margin:0">Belle’s admin 🔒</h2><label>Password<input id="pw" type="password"></label><button class="btn" id="loginBtn">Unlock</button><div id="loginMsg"></div></div>
 <div id="adminBody" class="hide">
+<div class="panel" id="conn"></div>
 <div class="panel"><h2 style="margin:0">Shop settings</h2>
 <label>Order window<select id="sOv"><option value="auto">Automatic (Sun–Tue)</option><option value="open">Force open</option><option value="closed">Force closed</option></select></label>
 <label>Opens Sunday at (hour 0–23, Singapore time)<input id="sHour" type="number" min="0" max="23"></label>
 <button class="btn" id="saveSet">Save settings</button></div>
-<div class="panel"><div class="row"><h2 style="margin:0">Menu &amp; weekly stock</h2><button class="btn" id="addBtn">+ Add cookie</button></div><div id="aMenu"></div></div>
+<div class="panel"><div class="row"><h2 style="margin:0">Menu &amp; weekly stock</h2><span><button class="btn ghost" id="seedBtn">Load starter menu</button> <button class="btn" id="addBtn">+ Add cookie</button></span></div><div id="aMenu"></div></div>
 <div class="panel"><h2 style="margin:0">This week’s orders</h2><div id="totals" class="stock"></div><div id="orders"></div></div>
 </div></section>
 </div>
@@ -86,7 +87,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--pink-d)}
 
 <script>
 // ====== SETTINGS ======
-const API_URL = ""; // https://script.google.com/macros/s/AKfycbz8rjDfrXDh-uInnPZhq9Avu9vFG-Lhra2mZgirpYRbz81h5o4F2zxct8rmu56vPWlv/exec
+const API_URL = "https://script.google.com/macros/s/AKfycbz8rjDfrXDh-uInnPZhq9Avu9vFG-Lhra2mZgirpYRbz81h5o4F2zxct8rmu56vPWlv/exec"; // paste your Google Apps Script web app URL here. Leave empty for demo/preview mode.
 // ======================
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -186,7 +187,8 @@ async function load(){try{const r=await call({action:"menu"});menu=r.menu;sold=r
 
 // ---- admin ----
 async function adminLoad(){
-  const r=await call({action:"adminData"});if(r.error){$("#loginMsg").innerHTML='<div class="msg err">'+esc(r.error)+'</div>';return false}
+  let r;try{r=await call({action:"adminData"})}catch(e){$("#loginMsg").innerHTML='<div class="msg err">Couldn’t reach your Google Sheet backend. Check API_URL in index.html and that the deployment access is “Anyone”.</div>';return false}
+  if(r.error){$("#loginMsg").innerHTML='<div class="msg err">'+esc(r.error)+'</div>';return false}
   menu=r.menu;sold=r.sold||{};settings=r.settings;aOrders=r.orders||[];
   $("#login").classList.add("hide");$("#adminBody").classList.remove("hide");
   $("#sOv").value=settings.override;$("#sHour").value=settings.openHour;renderAdmin();return true;
@@ -213,8 +215,10 @@ $("#aMenu").addEventListener("change",async e=>{if(e.target.dataset.img===undefi
 $("#addBtn").onclick=async()=>{await call({action:"saveItem",item:{id:"i"+Date.now().toString(36),name:"New cookie",price:2.5,stock:20,emoji:"🍪",desc:"Describe your cookie here.",active:true,image:""}});await adminLoad()};
 $("#orders").addEventListener("change",async e=>{const id=e.target.dataset.st;if(id){await call({action:"setStatus",id,status:e.target.value})}});
 $("#saveSet").onclick=async()=>{await call({action:"saveSettings",settings:{override:$("#sOv").value,openHour:Number($("#sHour").value)||0}});$("#saveSet").textContent="Saved ✓";setTimeout(()=>$("#saveSet").textContent="Save settings",1500)};
+$("#seedBtn").onclick=async()=>{if(menu.length&&!confirm("Add the starter menu to your existing items?"))return;for(const x of D.menu){const{id,...r}=x;await call({action:"saveItem",item:{...r,id:"i"+Math.random().toString(36).slice(2,8)}})}await adminLoad()};
 $("#loginBtn").onclick=()=>{pw=$("#pw").value;adminLoad()};
 
+if(isAdmin)$("#conn").innerHTML=API_URL?"<b>✅ Connected to your Google Sheet.</b> Saved changes are stored in the Sheet's “Site Menu” tab.":"<b>⚠️ Not connected.</b> This is preview mode: edits are lost on refresh and customers can’t see them. Paste your Apps Script URL into API_URL in index.html.";
 if(isAdmin){$("#shop").classList.add("hide");$("#admin").classList.remove("hide");$("#banner").classList.add("hide");if(!API_URL){$("#pw").value="demo";}}
 else{load();setInterval(renderBanner,30000);setInterval(load,60000)}
 if(!API_URL&&!isAdmin)$("#notice").innerHTML='<div class="msg">✨ Preview mode: orders aren’t saved yet. Connect your Google Sheet to go live.</div>';
