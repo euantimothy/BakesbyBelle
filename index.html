@@ -192,7 +192,7 @@ function openCropper(file){return new Promise(res=>{
   const close=v=>{m.classList.add("hide");URL.revokeObjectURL(url);res(v)};
   ["#cZoom","#cBr","#cCo","#cSa"].forEach(i=>$(i).oninput=sync);
   $("#cRot").onclick=()=>{rot=(rot+1)%4;draw()};$("#cReset").onclick=reset;$("#cCancel").onclick=()=>close(null);
-  $("#cOk").onclick=()=>{const o=document.createElement("canvas");o.width=400;o.height=300;paint(o,o.getContext("2d"),400/W);close(o.toDataURL("image/jpeg",.65))};
+  $("#cOk").onclick=()=>{const o=document.createElement("canvas");o.width=400;o.height=300;paint(o,o.getContext("2d"),400/W);let q=.7,d=o.toDataURL("image/jpeg",q);while(d.length>42000&&q>.2){q-=.1;d=o.toDataURL("image/jpeg",q)}close(d)};
   cv.onpointerdown=e=>{dr=[e.clientX,e.clientY];cv.setPointerCapture(e.pointerId);cv.style.cursor="grabbing"};
   cv.onpointermove=e=>{if(!dr)return;const f=W/cv.clientWidth;ox+=(e.clientX-dr[0])*f;oy+=(e.clientY-dr[1])*f;dr=[e.clientX,e.clientY];draw()};
   cv.onpointerup=()=>{dr=null;cv.style.cursor="grab"};
@@ -218,33 +218,36 @@ $("#checkout").addEventListener("submit",async e=>{
 async function load(){try{const r=await call({action:"menu"});menu=r.menu;sold=r.sold||{};settings=r.settings||settings;renderBanner()}catch(e){$("#banner").textContent="Couldn’t load the menu. Please refresh."}}
 
 // ---- admin ----
+var soldWeek={};
 async function adminLoad(){
   let r;try{r=await call({action:"adminData"})}catch(e){$("#loginMsg").innerHTML='<div class="msg err">Couldn’t reach your Google Sheet backend. Check API_URL in index.html and that the deployment access is “Anyone”.</div>';return false}
   if(r.error){$("#loginMsg").innerHTML='<div class="msg err">'+esc(r.error)+'</div>';return false}
-  menu=r.menu;sold=r.sold||{};settings=r.settings;aOrders=r.orders||[];{const nn=aOrders.filter(o=>o.status==="new").length;document.title=(nn?"("+nn+" new) ":"")+"Bakes by Belle admin"}
+  if(API_URL)$("#conn").innerHTML="<b>✅ Connected to your Google Sheet.</b> Backend version: <b>"+esc(r.version||"OLD – please redeploy Code.gs as a New version")+"</b> (latest: 2026-12-04e)";
+  menu=r.menu;sold=r.sold||{};soldWeek=r.soldWeek||{};settings=r.settings;aOrders=r.orders||[];{const nn=aOrders.filter(o=>o.status==="new").length;document.title=(nn?"("+nn+" new) ":"")+"Bakes by Belle admin"}
   $("#login").classList.add("hide");$("#adminBody").classList.remove("hide");
   $("#sOv").value=settings.override;$("#sHour").value=settings.openHour;renderAdmin();return true;
 }
 function renderAdmin(){
   $("#aMenu").innerHTML=menu.map(it=>`<div class="ar" data-id="${esc(it.id)}"><div><div class="pic">${it.image?`<img src="${esc(it.image)}">`:esc(it.emoji||"🍪")}</div><label class="btn ghost" style="display:block;text-align:center;margin-top:8px;padding:6px;font-size:.85rem;cursor:pointer">📷 Photo<input type="file" accept="image/*" data-img style="display:none"></label></div>
-   <div class="f"><label class="w">Name<input data-f="name" value="${esc(it.name)}"></label><label>Price ($)<input data-f="price" type="number" step="0.1" min="0" value="${esc(it.price)}"></label><label>Weekly stock<input data-f="stock" type="number" min="0" value="${esc(it.stock)}"></label><label>Emoji<input data-f="emoji" value="${esc(it.emoji)}"></label><label>Section<select data-f="category"><option value="alacarte" ${catOf(it)==="alacarte"?"selected":""}>À la carte</option><option value="bundle" ${catOf(it)==="bundle"?"selected":""}>Bundle</option></select></label>
+   <div class="f"><label class="w">Name<input data-f="name" value="${esc(it.name)}"></label><label>Price ($)<input data-f="price" type="number" step="0.1" min="0" value="${esc(it.price)}"></label><label>Stock left<input data-f="stock" type="number" min="0" value="${esc(it.stock)}"></label><label>Emoji<input data-f="emoji" value="${esc(it.emoji)}"></label><label>Section<select data-f="category"><option value="alacarte" ${catOf(it)==="alacarte"?"selected":""}>À la carte</option><option value="bundle" ${catOf(it)==="bundle"?"selected":""}>Bundle</option></select></label>
    <label class="w">Description<textarea data-f="desc" rows="2">${esc(it.desc)}</textarea></label>
    <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" style="width:auto" data-f="active" ${it.active!==false?"checked":""}>Show on menu</label>
-   <div class="w stock">${sold[it.id]||0} sold · ${stockLeft(it)} left this week</div>
+   <div class="w stock">${soldWeek[it.id]||0} sold this week · ${stockLeft(it)} left</div>
    <div class="w"><button class="btn" data-save>Save</button> <button class="btn ghost" data-del>Delete</button></div></div></div>`).join("")||'<p class="stock">No cookies yet.</p>';
   const tot={};aOrders.filter(o=>o.status!=="cancelled").forEach(o=>Object.entries(o.items).forEach(([k,v])=>tot[k]=(tot[k]||0)+v));
   $("#totals").textContent="To bake: "+(Object.entries(tot).map(([k,v])=>v+" × "+(menu.find(i=>i.id===k)?.name||k)).join(", ")||"nothing yet");
   $("#orders").innerHTML=[...aOrders].sort((a,b)=>b.ts-a.ts).map(o=>`<div class="ord"><div><b>#${esc(o.id)}</b> · ${esc(o.name)} · ${esc(o.phone)}<br>📍 ${esc(o.location)} · ${Object.entries(o.items).map(([k,v])=>v+" × "+esc(menu.find(i=>i.id===k)?.name||k)).join(", ")} · <b>${money(o.total)}</b><br>${/^https:/.test(o.proof)?`<a href="${esc(o.proof)}" target="_blank" rel="noopener">View payment screenshot</a>`:"(no screenshot)"}</div>
    <select data-st="${esc(o.id)}">${["new","verified","collected","cancelled"].map(s=>`<option ${o.status===s?"selected":""}>${s}</option>`).join("")}</select></div>`).join("")||'<p class="stock">No orders yet this week.</p>';
 }
+async function saveItem(item){let r;try{r=await call({action:"saveItem",item})}catch(err){r={error:"Couldn’t reach your Google Sheet backend. Check API_URL and the deployment."}}if(r&&r.error){alert("Not saved: "+r.error);return false}return true}
 function readItem(row){const it=menu.find(i=>i.id===row.dataset.id)||{id:row.dataset.id};
   row.querySelectorAll("[data-f]").forEach(x=>{const f=x.dataset.f;it[f]=x.type==="checkbox"?x.checked:(f==="price"||f==="stock")?Math.max(0,Number(x.value)||0):x.value});return it}
 $("#aMenu").addEventListener("click",async e=>{const row=e.target.closest(".ar");if(!row)return;
-  if(e.target.dataset.save!==undefined){e.target.textContent="Saving…";const it=readItem(row);await call({action:"saveItem",item:it});await adminLoad()}
+  if(e.target.dataset.save!==undefined){e.target.textContent="Saving…";if(await saveItem(readItem(row)))await adminLoad();else e.target.textContent="Save"}
   if(e.target.dataset.del!==undefined&&confirm("Delete this cookie?")){await call({action:"deleteItem",id:row.dataset.id});await adminLoad()}});
 $("#aMenu").addEventListener("change",async e=>{if(e.target.dataset.img===undefined)return;const row=e.target.closest(".ar"),f=e.target.files[0];if(!f)return;
-  e.target.value="";const url=await openCropper(f);if(!url)return;const it=readItem(row);it.image=url;await call({action:"saveItem",item:it});await adminLoad()});
-$("#addBtn").onclick=async()=>{await call({action:"saveItem",item:{id:"i"+Date.now().toString(36),name:"New cookie",price:2.5,stock:20,emoji:"🍪",desc:"Describe your cookie here.",active:true,image:"",category:"alacarte"}});await adminLoad()};
+  e.target.value="";const url=await openCropper(f);if(!url)return;const it=readItem(row);it.image=url;if(await saveItem(it))await adminLoad()});
+$("#addBtn").onclick=async()=>{await saveItem({id:"i"+Date.now().toString(36),name:"New cookie",price:2.5,stock:20,emoji:"🍪",desc:"Describe your cookie here.",active:true,image:"",category:"alacarte"});await adminLoad()};
 $("#orders").addEventListener("change",async e=>{const id=e.target.dataset.st;if(id){await call({action:"setStatus",id,status:e.target.value})}});
 $("#saveSet").onclick=async()=>{await call({action:"saveSettings",settings:{override:$("#sOv").value,openHour:Number($("#sHour").value)||0}});$("#saveSet").textContent="Saved ✓";setTimeout(()=>$("#saveSet").textContent="Save settings",1500)};
 setInterval(()=>{const a=document.activeElement;if(isAdmin&&!$("#adminBody").classList.contains("hide")&&!(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)))adminLoad()},30000);
