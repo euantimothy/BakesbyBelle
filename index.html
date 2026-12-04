@@ -19,6 +19,8 @@ h1,h2,h3,.btn,.tab{font-family:Fredoka,Nunito,sans-serif}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:20px;margin-top:16px}
 .card{background:var(--card);border:3px solid var(--pink);border-radius:30px;padding:12px 12px 16px;box-shadow:0 7px 0 var(--pink);display:flex;flex-direction:column;gap:6px;transition:transform .15s}
 .card:hover{transform:translateY(-3px) rotate(-.6deg)}
+.sec{margin:30px 4px 0;font-size:1.6rem;color:var(--pink-d)}.sec small{display:block;font:400 .9rem Nunito;color:var(--mute)}
+.modal{position:fixed;inset:0;background:#4a223099;display:grid;place-items:center;padding:12px;z-index:50;overflow:auto}.mbox{background:#fff;border:3px solid var(--pink);border-radius:30px;padding:18px;max-width:520px;width:100%;display:grid;gap:10px;max-height:96vh;overflow:auto}#cropCv{width:100%;height:auto;border-radius:20px;border:3px solid var(--soft);touch-action:none;cursor:grab;background:#fff8fa}
 .pic{aspect-ratio:4/3;border-radius:22px;background:var(--soft);display:grid;place-items:center;font-size:3.5rem;overflow:hidden}
 .pic img{width:100%;height:100%;object-fit:cover}
 .card h3{margin:4px 6px 0;font-size:1.2rem}.card p{margin:0 6px;color:var(--mute);font-size:.9rem;flex:1}
@@ -57,7 +59,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--pink-d)}
 <div id="notice"></div>
 
 <section id="shop">
-<div id="menu" class="grid"></div>
+<div id="menu"></div>
 <form id="checkout" class="hide">
 <h2 style="margin:0">Order form 💌</h2>
 <label>Your name<input id="fName" required maxlength="60" autocomplete="name"></label>
@@ -83,6 +85,14 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--pink-d)}
 <div class="panel"><h2 style="margin:0">This week’s orders</h2><div id="totals" class="stock"></div><div id="orders"></div></div>
 </div></section>
 </div>
+<div id="crop" class="modal hide"><div class="mbox"><h2 style="margin:0">Crop &amp; edit photo ✂️</h2>
+<canvas id="cropCv" width="480" height="360"></canvas><div class="stock">Drag to reposition. The frame is exactly how the photo will look on the menu.</div>
+<label>Zoom<input id="cZoom" type="range" min="100" max="300" value="100"></label>
+<label>Brightness<input id="cBr" type="range" min="50" max="150" value="100"></label>
+<label>Contrast<input id="cCo" type="range" min="50" max="150" value="100"></label>
+<label>Colour<input id="cSa" type="range" min="0" max="200" value="100"></label>
+<div class="row"><button type="button" class="btn ghost" id="cRot">↻ Rotate</button><button type="button" class="btn ghost" id="cReset">Reset</button></div>
+<div class="row"><button type="button" class="btn ghost" id="cCancel">Cancel</button><button type="button" class="btn" id="cOk">Use photo</button></div></div></div>
 <div id="cart" class="cart hide"><div class="in"><span id="cartTxt"></span><button class="btn" id="goCo">Checkout</button></div></div>
 
 <script>
@@ -98,12 +108,15 @@ let menu=[],sold={},settings={override:"auto",openHour:8},cart={},pw="",aOrders=
 
 // ---- demo backend (used only when API_URL is empty) ----
 const D={menu:[
- {name:"Variety Pack (3 Cookies)",price:7.5,stock:10,emoji:"🎀",desc:"One of each: choc chip, crinkle and snowman.",active:true,image:""},
- {name:"3-Pack: Normal Choc Chip",price:7.5,stock:10,emoji:"🍪",desc:"Three chewy, chocolate-chip-loaded cookies.",active:true,image:""},
- {name:"3-Pack: Decorated Snowman",price:9,stock:10,emoji:"⛄",desc:"Three hand-decorated marshmallow snowman sugar cookies.",active:true,image:""},
- {name:"3-Pack: Crinkles",price:6,stock:10,emoji:"🍫",desc:"Three fudgy chocolate crinkles dusted in icing sugar.",active:true,image:""},
- {name:"Box of 6 (Assorted)",price:15,stock:8,emoji:"🎁",desc:"A mixed box of six of our best.",active:true,image:""},
- {name:"Box of 12 (Assorted)",price:28,stock:5,emoji:"💝",desc:"Twelve assorted cookies, perfect for sharing or gifting.",active:true,image:""}].map((x,i)=>({id:"d"+i,...x})),orders:[]};
+ {name:"Normal Choc Chip Cookie",price:2.5,stock:30,emoji:"🍪",desc:"Chewy, buttery and loaded with chocolate chips.",active:true,image:"",category:"alacarte"},
+ {name:"Chocolate Crinkle",price:2,stock:24,emoji:"🍫",desc:"Fudgy cocoa cookie dusted in icing sugar.",active:true,image:"",category:"alacarte"},
+ {name:"Decorated Snowman Cookie",price:3,stock:32,emoji:"⛄",desc:"Soft sugar cookie with a marshmallow snowman.",active:true,image:"",category:"alacarte"},
+ {name:"Variety Pack (3 Cookies)",price:7.5,stock:10,emoji:"🎀",desc:"One of each: choc chip, crinkle and snowman.",active:true,image:"",category:"bundle"},
+ {name:"3-Pack: Normal Choc Chip",price:7.5,stock:10,emoji:"🍪",desc:"Three chewy, chocolate-chip-loaded cookies.",active:true,image:"",category:"bundle"},
+ {name:"3-Pack: Decorated Snowman",price:9,stock:10,emoji:"⛄",desc:"Three hand-decorated marshmallow snowman sugar cookies.",active:true,image:"",category:"bundle"},
+ {name:"3-Pack: Crinkles",price:6,stock:10,emoji:"🍫",desc:"Three fudgy chocolate crinkles dusted in icing sugar.",active:true,image:"",category:"bundle"},
+ {name:"Box of 6 (Assorted)",price:15,stock:8,emoji:"🎁",desc:"A mixed box of six of our best.",active:true,image:"",category:"bundle"},
+ {name:"Box of 12 (Assorted)",price:28,stock:5,emoji:"💝",desc:"Twelve assorted cookies, perfect for sharing or gifting.",active:true,image:"",category:"bundle"}].map((x,i)=>({id:"d"+i,...x})),orders:[]};
 function demo(p){
   const so={};D.orders.filter(o=>o.status!=="cancelled").forEach(o=>Object.entries(o.items).forEach(([k,v])=>so[k]=(so[k]||0)+v));
   const base=()=>({menu:D.menu.filter(i=>i.active),sold:so,settings:{override:"open",openHour:8}});
@@ -119,7 +132,7 @@ function demo(p){
 }
 async function call(p){
   if(!API_URL)return demo(p);
-  if(p.action==="menu"){const r=await fetch(API_URL);return r.json()}
+  if(p.action==="menu"){const r=await fetch(API_URL+"?t="+Date.now(),{cache:"no-store"});return r.json()}
   const r=await fetch(API_URL,{method:"POST",body:JSON.stringify({...p,pw})});return r.json();
 }
 
@@ -143,13 +156,16 @@ function renderBanner(){
   else{b.className="banner closed";b.innerHTML="🌙 Orders are closed right now<small>Next batch opens "+(w.next?when(w.next)+" · in "+left_(w.next-Date.now()):"Sunday morning")+"</small>"}
   $("#placeBtn").disabled=!w.open||placing;renderMenu();
 }
+const SECS=[{k:"alacarte",t:"🍪 À la carte",d:"Pick your favourites one by one"},{k:"bundle",t:"🎁 Bundles",d:"Packs and boxes, great for sharing and gifting"}];
+const catOf=i=>i.category||(/pack|box/i.test(i.name||"")?"bundle":"alacarte");
 function renderMenu(){
   const w=windowInfo(),el=$("#menu");
   if(!menu.length){el.innerHTML='<p class="stock">The menu is being baked up. Check back soon!</p>';return}
-  el.innerHTML=menu.map(it=>{const l=stockLeft(it),q=cart[it.id]||0;
+  const card=it=>{const l=stockLeft(it),q=cart[it.id]||0;
    return `<div class="card ${l<=0?"sold":""}"><div class="pic">${it.image?`<img src="${esc(it.image)}" alt="${esc(it.name)}">`:esc(it.emoji||"🍪")}</div><h3>${esc(it.name)}</h3><p>${esc(it.desc)}</p>
    <div class="row"><span class="price">${money(it.price)}</span><span class="stock ${l<=5?"low":""}">${l<=0?"Sold out":l+" left"}</span></div>
-   <div class="row"><div class="qty"><button data-m="${esc(it.id)}" ${q?"":"disabled"} aria-label="Remove one">−</button>${q}<button data-p="${esc(it.id)}" ${(!w.open||q>=l)?"disabled":""} aria-label="Add one">+</button></div></div></div>`}).join("");
+   <div class="row"><div class="qty"><button data-m="${esc(it.id)}" ${q?"":"disabled"} aria-label="Remove one">−</button>${q}<button data-p="${esc(it.id)}" ${(!w.open||q>=l)?"disabled":""} aria-label="Add one">+</button></div></div></div>`};
+  el.innerHTML=SECS.map(s=>{const its=menu.filter(i=>catOf(i)===s.k);return its.length?`<h2 class="sec">${s.t}<small>${s.d}</small></h2><div class="grid">${its.map(card).join("")}</div>`:""}).join("");
   renderCart();
 }
 const lines=()=>menu.filter(i=>cart[i.id]>0).map(i=>({it:i,q:cart[i.id]}));
@@ -165,6 +181,22 @@ $("#menu").addEventListener("click",e=>{const p=e.target.dataset.p,m=e.target.da
 $("#goCo").onclick=()=>{$("#checkout").classList.remove("hide");$("#checkout").scrollIntoView({behavior:"smooth"})};
 $("#copyBtn").onclick=()=>{try{navigator.clipboard.writeText("91168941");$("#copyBtn").textContent="Copied!"}catch(e){}};
 
+function openCropper(file){return new Promise(res=>{
+  const m=$("#crop"),cv=$("#cropCv"),ctx=cv.getContext("2d"),W=cv.width,H=cv.height,img=new Image(),url=URL.createObjectURL(file);
+  let z=1,ox=0,oy=0,rot=0,br=100,co=100,sa=100,dr=null;
+  const base=()=>Math.max(W/(rot%2?img.height:img.width),H/(rot%2?img.width:img.height));
+  function paint(c,x,k){x.clearRect(0,0,c.width,c.height);x.save();x.filter=`brightness(${br}%) contrast(${co}%) saturate(${sa}%)`;x.translate(c.width/2+ox*k,c.height/2+oy*k);x.rotate(rot*Math.PI/2);const s=base()*z*k;x.scale(s,s);x.drawImage(img,-img.width/2,-img.height/2);x.restore()}
+  const draw=()=>paint(cv,ctx,1);
+  const sync=()=>{z=$("#cZoom").value/100;br=+$("#cBr").value;co=+$("#cCo").value;sa=+$("#cSa").value;draw()};
+  const reset=()=>{z=1;ox=oy=0;rot=0;$("#cZoom").value=100;$("#cBr").value=100;$("#cCo").value=100;$("#cSa").value=100;sync()};
+  const close=v=>{m.classList.add("hide");URL.revokeObjectURL(url);res(v)};
+  ["#cZoom","#cBr","#cCo","#cSa"].forEach(i=>$(i).oninput=sync);
+  $("#cRot").onclick=()=>{rot=(rot+1)%4;draw()};$("#cReset").onclick=reset;$("#cCancel").onclick=()=>close(null);
+  $("#cOk").onclick=()=>{const o=document.createElement("canvas");o.width=400;o.height=300;paint(o,o.getContext("2d"),400/W);close(o.toDataURL("image/jpeg",.65))};
+  cv.onpointerdown=e=>{dr=[e.clientX,e.clientY];cv.setPointerCapture(e.pointerId);cv.style.cursor="grabbing"};
+  cv.onpointermove=e=>{if(!dr)return;const f=W/cv.clientWidth;ox+=(e.clientX-dr[0])*f;oy+=(e.clientY-dr[1])*f;dr=[e.clientX,e.clientY];draw()};
+  cv.onpointerup=()=>{dr=null;cv.style.cursor="grab"};
+  img.onerror=()=>close(null);img.onload=()=>{reset();m.classList.remove("hide")};img.src=url})}
 // image → small JPEG (base64)
 function shrink(file,max,q){return new Promise((res,rej)=>{const im=new Image,u=URL.createObjectURL(file);im.onload=()=>{const r=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=im.width*r;c.height=im.height*r;c.getContext("2d").drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c.toDataURL("image/jpeg",q))};im.onerror=rej;im.src=u})}
 
@@ -176,7 +208,7 @@ $("#checkout").addEventListener("submit",async e=>{
     const items={};lines().forEach(l=>items[l.it.id]=l.q);
     const data=(await shrink(f,900,.7)).split(",")[1];
     const r=await call({action:"order",name:$("#fName").value.trim(),phone:$("#fPhone").value.trim(),location:$("#fLoc").value,items,proof:{data}});
-    if(r.ok){cart={};$("#checkout").reset();$("#checkout").classList.add("hide");
+    if(r.ok){for(const[k,v]of Object.entries(items))sold[k]=(sold[k]||0)+v;cart={};$("#checkout").reset();$("#checkout").classList.add("hide");
       $("#notice").innerHTML='<div class="msg">💖 Thank you! Your order <b>#'+esc(r.id)+'</b> is in. We’ll verify your PayNow payment and see you on Saturday at your chosen pickup spot!</div>';scrollTo({top:0,behavior:"smooth"});await load()}
     else msg.innerHTML='<div class="msg err">'+esc(r.error||"Something went wrong.")+'</div>';
   }catch(err){msg.innerHTML='<div class="msg err">Sorry, we couldn’t place your order. Please try again.</div>'}
@@ -189,13 +221,13 @@ async function load(){try{const r=await call({action:"menu"});menu=r.menu;sold=r
 async function adminLoad(){
   let r;try{r=await call({action:"adminData"})}catch(e){$("#loginMsg").innerHTML='<div class="msg err">Couldn’t reach your Google Sheet backend. Check API_URL in index.html and that the deployment access is “Anyone”.</div>';return false}
   if(r.error){$("#loginMsg").innerHTML='<div class="msg err">'+esc(r.error)+'</div>';return false}
-  menu=r.menu;sold=r.sold||{};settings=r.settings;aOrders=r.orders||[];
+  menu=r.menu;sold=r.sold||{};settings=r.settings;aOrders=r.orders||[];{const nn=aOrders.filter(o=>o.status==="new").length;document.title=(nn?"("+nn+" new) ":"")+"Bakes by Belle admin"}
   $("#login").classList.add("hide");$("#adminBody").classList.remove("hide");
   $("#sOv").value=settings.override;$("#sHour").value=settings.openHour;renderAdmin();return true;
 }
 function renderAdmin(){
   $("#aMenu").innerHTML=menu.map(it=>`<div class="ar" data-id="${esc(it.id)}"><div><div class="pic">${it.image?`<img src="${esc(it.image)}">`:esc(it.emoji||"🍪")}</div><label class="btn ghost" style="display:block;text-align:center;margin-top:8px;padding:6px;font-size:.85rem;cursor:pointer">📷 Photo<input type="file" accept="image/*" data-img style="display:none"></label></div>
-   <div class="f"><label class="w">Name<input data-f="name" value="${esc(it.name)}"></label><label>Price ($)<input data-f="price" type="number" step="0.1" min="0" value="${esc(it.price)}"></label><label>Weekly stock<input data-f="stock" type="number" min="0" value="${esc(it.stock)}"></label><label>Emoji<input data-f="emoji" value="${esc(it.emoji)}"></label>
+   <div class="f"><label class="w">Name<input data-f="name" value="${esc(it.name)}"></label><label>Price ($)<input data-f="price" type="number" step="0.1" min="0" value="${esc(it.price)}"></label><label>Weekly stock<input data-f="stock" type="number" min="0" value="${esc(it.stock)}"></label><label>Emoji<input data-f="emoji" value="${esc(it.emoji)}"></label><label>Section<select data-f="category"><option value="alacarte" ${catOf(it)==="alacarte"?"selected":""}>À la carte</option><option value="bundle" ${catOf(it)==="bundle"?"selected":""}>Bundle</option></select></label>
    <label class="w">Description<textarea data-f="desc" rows="2">${esc(it.desc)}</textarea></label>
    <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" style="width:auto" data-f="active" ${it.active!==false?"checked":""}>Show on menu</label>
    <div class="w stock">${sold[it.id]||0} sold · ${stockLeft(it)} left this week</div>
@@ -211,15 +243,16 @@ $("#aMenu").addEventListener("click",async e=>{const row=e.target.closest(".ar")
   if(e.target.dataset.save!==undefined){e.target.textContent="Saving…";const it=readItem(row);await call({action:"saveItem",item:it});await adminLoad()}
   if(e.target.dataset.del!==undefined&&confirm("Delete this cookie?")){await call({action:"deleteItem",id:row.dataset.id});await adminLoad()}});
 $("#aMenu").addEventListener("change",async e=>{if(e.target.dataset.img===undefined)return;const row=e.target.closest(".ar"),f=e.target.files[0];if(!f)return;
-  const it=readItem(row);it.image=await shrink(f,420,.6);await call({action:"saveItem",item:it});await adminLoad()});
-$("#addBtn").onclick=async()=>{await call({action:"saveItem",item:{id:"i"+Date.now().toString(36),name:"New cookie",price:2.5,stock:20,emoji:"🍪",desc:"Describe your cookie here.",active:true,image:""}});await adminLoad()};
+  e.target.value="";const url=await openCropper(f);if(!url)return;const it=readItem(row);it.image=url;await call({action:"saveItem",item:it});await adminLoad()});
+$("#addBtn").onclick=async()=>{await call({action:"saveItem",item:{id:"i"+Date.now().toString(36),name:"New cookie",price:2.5,stock:20,emoji:"🍪",desc:"Describe your cookie here.",active:true,image:"",category:"alacarte"}});await adminLoad()};
 $("#orders").addEventListener("change",async e=>{const id=e.target.dataset.st;if(id){await call({action:"setStatus",id,status:e.target.value})}});
 $("#saveSet").onclick=async()=>{await call({action:"saveSettings",settings:{override:$("#sOv").value,openHour:Number($("#sHour").value)||0}});$("#saveSet").textContent="Saved ✓";setTimeout(()=>$("#saveSet").textContent="Save settings",1500)};
+setInterval(()=>{const a=document.activeElement;if(isAdmin&&!$("#adminBody").classList.contains("hide")&&!(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)))adminLoad()},30000);
 $("#seedBtn").onclick=async()=>{if(menu.length&&!confirm("Add the starter menu to your existing items?"))return;for(const x of D.menu){const{id,...r}=x;await call({action:"saveItem",item:{...r,id:"i"+Math.random().toString(36).slice(2,8)}})}await adminLoad()};
 $("#loginBtn").onclick=()=>{pw=$("#pw").value;adminLoad()};
 
 if(isAdmin)$("#conn").innerHTML=API_URL?"<b>✅ Connected to your Google Sheet.</b> Saved changes are stored in the Sheet's “Site Menu” tab.":"<b>⚠️ Not connected.</b> This is preview mode: edits are lost on refresh and customers can’t see them. Paste your Apps Script URL into API_URL in index.html.";
 if(isAdmin){$("#shop").classList.add("hide");$("#admin").classList.remove("hide");$("#banner").classList.add("hide");if(!API_URL){$("#pw").value="demo";}}
-else{load();setInterval(renderBanner,30000);setInterval(load,60000)}
+else{load();setInterval(renderBanner,30000);setInterval(load,20000)}
 if(!API_URL&&!isAdmin)$("#notice").innerHTML='<div class="msg">✨ Preview mode: orders aren’t saved yet. Connect your Google Sheet to go live.</div>';
 </script></body></html>
